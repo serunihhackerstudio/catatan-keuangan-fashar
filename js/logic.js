@@ -79,7 +79,7 @@ export function susun(d) {
   return [...d.baris].sort((a, b) => a.r - b.r).map((b) => {
     const m = bacaJumlah(b.masuk), k = bacaJumlah(b.keluar), masuk = m ?? 0, keluar = k ?? 0;
     saldo += masuk - keluar;
-    return { ...b, ...bacaTanggal(b.t), masuk, keluar, salahJumlah: m === null ? b.masuk : k === null ? b.keluar : '', saldo };
+    return { ...b, ...bacaTanggal(b.t), masuk, keluar, salahJumlah: m === null ? b.masuk : k === null ? b.keluar : '', saldo, lama: cocokan(b) };
   });
 }
 export const terbaru = (a) => [...a].sort((x, y) => (y.tgl || '').localeCompare(x.tgl || '') || y.r - x.r);
@@ -106,6 +106,14 @@ function mirip(a, b) {
   return k > 0 && [...x].filter((w) => y.has(w)).length / k >= 0.5;
 }
 const samaTanggal = (a, b) => a.tgl && b.tgl && (a.tgl === b.tgl || tukar(a.tgl) === b.tgl);
+
+/** Isi baris untuk dicocokkan skrip sebelum mengubah atau menghapus. d: baris mentah dari Sheet. */
+export function cocokan(d) {
+  const { tgl, teks: t } = bacaTanggal(d.t), n = (s) => { const x = bacaJumlah(s); return x === null ? s : Math.round(x); };
+  return [t ? d.t : tgl, d.ket, d.kat, n(d.masuk), n(d.keluar)];
+}
+/** Baris yang tidak bisa diwakili formulir: masuk dan keluar terisi bersamaan, negatif, atau berdesimal. */
+export const rumit = (b) => !!(b.masuk && b.keluar) || [b.masuk, b.keluar].some((n) => n < 0 || !Number.isInteger(n));
 
 /** Catatan yang sudah ada dan mirip dengan transaksi baru, supaya tidak tercatat dua kali. */
 export const sudahAda = (a, x) => a.find((b) => b[x.jenis] === x.jumlah && samaTanggal(b, { tgl: x.t }) && mirip(b.ket, x.ket));

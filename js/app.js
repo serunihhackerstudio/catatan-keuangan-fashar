@@ -1,5 +1,5 @@
-import { normalize, susun, terbaru, jumlah, tahunAda, perBulan, perKategori, periksa, batas, geserBulan, today, isDate, rapikanAntre, sudahAda } from './logic.js?v=2';
-import { ambil, alamat, tambah, cekSkrip, validUrl, validCode, makeLink, readLink } from './sync.js?v=2';
+import { normalize, susun, terbaru, jumlah, tahunAda, perBulan, perKategori, periksa, batas, geserBulan, today, isDate, rapikanAntre, sudahAda, rumit } from './logic.js?v=3';
+import { ambil, alamat, tambah, ubahBaris, hapusBaris, cekSkrip, validUrl, validCode, makeLink, readLink } from './sync.js?v=3';
 
 const KUNCI = 'bukukas.v1';
 const $ = (s, r = document) => r.querySelector(s);
@@ -100,21 +100,20 @@ function ringkasan() {
     ${teks ? `<p class="mute small">Lebih besar ${rp(teks)} dari tab Ringkasan di Sheet, karena tanggal yang berupa teks tidak terhitung di sana. <a href="#cek">Lihat yang perlu dibetulkan</a></p>` : ''}</div>
   <div class="bk"><div class="kh"><h2>Uang keluar per kategori</h2><p class="mute small">Ketuk untuk melihat catatannya dari semua tahun.</p></div><ul class="kat">${kat.filter((k) => k.keluar).map((k, i) => `<li><a href="${keFilter('k', k.kat)}" style="--n:${Math.min(i, 8)}"><span>${esc(k.kat)}</span><b class="num">${rp(k.keluar)}</b><span class="trk"><i style="width:${k.keluar / max * 100}%"></i></span><span class="mute small num">${num(Math.round(k.keluar / j.keluar * 1000) / 10)}% dari ${y}, ${k.n} catatan</span></a></li>`).join('') || '<li class="mute">Belum ada uang keluar.</li>'}</ul></div></div>`;
 }
-const usul = (t) => `ketik <b class="num">${t.usul}</b> di sel A${t.baris[0].r}`;
 const JENIS = {
-  ganda: ['Mungkin tercatat dua kali', () => 'Jumlah dan isinya mirip, dan tanggalnya sama, atau sama bila hari dan bulannya dibalik. Kalau memang satu transaksi, hapus isi salah satu barisnya di Sheet. Saldo akan ikut naik.'],
-  jumlah: ['Jumlah tidak terbaca', (t) => `Tertulis "${esc(t.baris[0].salahJumlah)}". Tulis angkanya saja tanpa Rp dan titik supaya ikut terhitung.`],
-  tanggal: ['Tanggal tidak terbaca', (t) => `Tertulis "${esc(t.baris[0].t || 'kosong')}". Isi sel A${t.baris[0].r} dengan pola tahun-bulan-hari, misalnya 2026-01-31.`],
-  kecil: ['Jumlah terlalu kecil', (t) => `Tercatat ${rp(Math.max(t.baris[0].masuk, t.baris[0].keluar))}. Kalau mengetik 150.000, Sheet membacanya 150. Tulis tanpa titik, misalnya 150000.`],
-  teks: ['Tanggal belum dikenali Sheet', (t) => `Tertulis "${esc(t.baris[0].t)}", jadi tidak terhitung di tab Ringkasan. Untuk ${tgl(t.usul)}, ${usul(t)}.`],
-  tertukar: ['Hari dan bulan mungkin tertukar', (t) => `Sheet membacanya ${tgl(t.baris[0].tgl)}. Kalau maksudnya ${tgl(t.usul)}, ${usul(t)}.`],
+  ganda: ['Mungkin tercatat dua kali', () => 'Jumlah dan isinya mirip, dan tanggalnya sama, atau sama bila hari dan bulannya dibalik. Kalau memang satu transaksi, buka salah satunya lalu hapus. Saldo akan ikut naik.'],
+  jumlah: ['Jumlah tidak terbaca', (t) => `Tertulis "${esc(t.baris[0].salahJumlah)}". Ubah jumlahnya supaya ikut terhitung.`],
+  tanggal: ['Tanggal tidak terbaca', (t) => `Tertulis "${esc(t.baris[0].t || 'kosong')}". Ubah catatannya dan pilih tanggal yang benar.`],
+  kecil: ['Jumlah terlalu kecil', (t) => `Tercatat ${rp(Math.max(t.baris[0].masuk, t.baris[0].keluar))}. Kalau mengetik 150.000, Sheet membacanya 150. Ubah kalau jumlahnya keliru.`],
+  teks: ['Tanggal belum dikenali Sheet', (t) => `Tertulis "${esc(t.baris[0].t)}", jadi tidak terhitung di tab Ringkasan. Kalau maksudnya ${tgl(t.usul)}, tekan Betulkan tanggal.`],
+  tertukar: ['Hari dan bulan mungkin tertukar', (t) => `Sheet membacanya ${tgl(t.baris[0].tgl)}. Kalau maksudnya ${tgl(t.usul)}, tekan Betulkan tanggal.`],
   kosong: ['Jumlah belum diisi', () => 'Uang masuk dan keluarnya masih kosong atau 0.'],
 };
 function cek() {
   if (!state.data) return pembuka();
-  const kartu = (t, n) => `<li class="bk" data-card="t${t.baris.map((b) => b.r).join('-')}${t.jenis}" style="--n:${Math.min(n, 8)}"><ul class="kembar">${t.baris.map((b) => `<li><span class="mute small num">Baris ${b.r}, ${b.tgl ? tgl(b.tgl) : esc(b.t || 'tanpa tanggal')}</span><h3>${esc(b.ket || 'Tanpa keterangan')}</h3>${uang(b)}</li>`).join('')}</ul><p>${JENIS[t.jenis][1](t)}</p><div class="aks">${t.baris.map((b) => linkSheet(`Buka baris ${b.r}`, '', b.r)).join('')}<button class="btn" data-act="abai" data-id="${esc(t.id)}">Sudah benar</button></div></li>`;
+  const kartu = (t, n) => `<li class="bk" data-card="t${t.baris.map((b) => b.r).join('-')}${t.jenis}" style="--n:${Math.min(n, 8)}"><ul class="kembar">${t.baris.map((b) => `<li><span class="mute small num">Baris ${b.r}, ${b.tgl ? tgl(b.tgl) : esc(b.t || 'tanpa tanggal')}</span><h3>${esc(b.ket || 'Tanpa keterangan')}</h3>${uang(b)}</li>`).join('')}</ul><p>${JENIS[t.jenis][1](t)}</p><div class="aks">${t.usul ? `<button class="btn pri" data-act="ubah" data-r="${t.baris[0].r}" data-t="${t.usul}">Betulkan tanggal</button>` : t.baris.length < 2 ? `<button class="btn pri" data-act="ubah" data-r="${t.baris[0].r}">Ubah</button>` : t.baris.map((b) => `<button class="btn" data-act="rincian" data-r="${b.r}">Lihat baris ${b.r}</button>`).join('')}<button class="btn" data-act="abai" data-id="${esc(t.id)}">Sudah benar</button></div></li>`;
   let n = 0; const grup = Object.entries(JENIS).map(([k, [l]]) => [l, temuan.filter((t) => t.jenis === k)]).filter(([, a]) => a.length);
-  return `<div class="head"><h1>Periksa</h1></div><p class="mute lead">${temuan.length ? 'Ini dugaan aplikasi, bukan kepastian. Data di Sheet tidak diubah; betulkan di sana, lalu muat ulang.' : ''}</p>
+  return `<div class="head"><h1>Periksa</h1></div><p class="mute lead">${temuan.length ? 'Ini dugaan aplikasi, bukan kepastian. Data di Sheet baru berubah kalau Anda membetulkannya.' : ''}</p>
   ${grup.map(([l, a]) => `<section><h2 class="gh">${l} <span class="mute num">${a.length}</span></h2><ul class="cards">${a.map((t) => kartu(t, n++)).join('')}</ul></section>`).join('') || `<div class="empty">${badge(P.cek, 'soft')}<h2>Tidak ada yang perlu diperiksa</h2><p>Tanggal, jumlah, dan catatan ganda sudah diperiksa.</p></div>`}
   ${state.abai.length ? `<p class="lagi"><button class="btn" data-act="lagi">Tampilkan lagi yang ditandai benar (${state.abai.length})</button></p>` : ''}`;
 }
@@ -221,9 +220,10 @@ const tandai = () => { $('#muat').classList.toggle('putar', memuat); if ($('#wak
 /** Ambil data terbaru. diam: dijalankan sendiri oleh aplikasi, jadi hanya kegagalan yang diberitahukan. */
 async function muat(diam) {
   if (memuat) return;
-  const n0 = terkirim; memuat = true; if (galat) { galat = ''; render(); } tandai();
+  const n0 = terkirim, tuntas = sibuk ? [] : [...operasi.keys()]; memuat = true; if (galat) { galat = ''; render(); } tandai();
   try {
     const d = await ambil(), basi = n0 !== terkirim, isi = (x) => JSON.stringify({ ...x, waktu: 0 }), beda = isi(d) !== isi(state.data);
+    tuntas.forEach((k) => operasi.delete(k)); // hasil perintah sebelumnya sudah terlihat di data ini
     if (basi) return; // ada transaksi yang masuk selagi data diambil; pengambilan berikutnya memuatnya
     if (ganti({ ...state, data: d })) { if (beda) { document.documentElement.classList.remove('kosong'); refresh(); } if (!diam) toast(beda ? 'Data terbaru dimuat.' : 'Sudah yang terbaru.'); }
   } catch (e) { if (state.data) toast(e.message); else { galat = e.message; render(); } } finally { memuat = false; tandai(); }
@@ -235,13 +235,13 @@ let mengirim = false;
 async function kirim(diam) {
   if (mengirim || !state.antre.length) return;
   if (!state.cfg) { if (!diam) sambung(); return; }
-  mengirim = true; let ok = 0, pesan = '', pesanUlang = 0, putus = false;
+  mengirim = true; let ok = 0, pesan = '', pesanUlang = false, putus = false;
   for (const { id } of [...state.antre]) {
     const x = state.antre.find((a) => a.id === id); if (!x) continue;
     try {
       const { r, ulang } = await tambah(state.cfg, x); terkirim++; ok++;
       // Kiriman sebelumnya ternyata sudah sampai, jadi perubahan sesudahnya tidak ikut tercatat.
-      if (ulang && x.ubah) pesanUlang = r;
+      if (ulang) { ganti({ ...state, antre: state.antre.filter((a) => a.id !== id) }); if (x.ubah) pesanUlang = true; continue; }
       const b = { r, t: x.t, ket: x.ket, kat: x.kat, masuk: '', keluar: '', [x.jenis]: String(x.jumlah) };
       ganti({ ...state, antre: state.antre.filter((a) => a.id !== id), data: state.data && { ...state.data, baris: [...state.data.baris.filter((o) => o.r !== r), b] } });
     } catch (e) {
@@ -250,26 +250,27 @@ async function kirim(diam) {
     }
   }
   mengirim = false; refresh();
-  if (pesan) { if (!diam) toast(putus ? 'Belum terkirim. Tersimpan di perangkat ini dan dikirim lagi saat internet kembali.' : `Belum terkirim, tersimpan di perangkat ini. ${pesan}`); } else if (pesanUlang) toast(`Transaksi ini sudah masuk sebelumnya di baris ${pesanUlang}. Ubah isinya di Sheet.`); else if (ok) toast(ok > 1 ? `${ok} transaksi masuk ke Sheet.` : 'Transaksi masuk ke Sheet.');
+  if (pesan) { if (!diam) toast(putus ? 'Belum terkirim. Tersimpan di perangkat ini dan dikirim lagi saat internet kembali.' : `Belum terkirim, tersimpan di perangkat ini. ${pesan}`); } else if (pesanUlang) toast('Transaksi ini sudah masuk sebelumnya dengan isi lama. Buka catatannya untuk mengubah.'); else if (ok) toast(ok > 1 ? `${ok} transaksi masuk ke Sheet.` : 'Transaksi masuk ke Sheet.');
   if (ok) setTimeout(() => muat(true), 2500);
 }
 const JUMLAH = (s) => Number(String(s).replace(/\D/g, '')) || 0;
-/** x: transaksi yang belum terkirim dan sedang diubah. */
-function catat(x) {
+/** x: isi awal. belum: transaksi masih mengantre di perangkat. b: baris Sheet yang sedang diubah. */
+function catat(x, b0) {
   if (!state.cfg) return sambung();
   const kat = state.data?.kategori.length ? state.data.kategori : [...new Set(rows.map((b) => b.kat).filter(Boolean))], opsi = x?.kat && !kat.includes(x.kat) ? [x.kat, ...kat] : kat, j = x?.jenis || 'keluar';
-  const saldo = rows.at(-1)?.saldo ?? state.data?.saldoAwal ?? 0;
-  open(x ? 'Ubah sebelum dikirim' : 'Catat transaksi', P.catat, `<div class="bk"><fieldset class="tm two seg"><legend class="sr">Jenis</legend>${[['keluar', 'Uang keluar'], ['masuk', 'Uang masuk']].map(([k, l]) => `<label class="btn"><input type="radio" class="sr" name="jenis" value="${k}" ${k === j ? 'checked' : ''}>${l}</label>`).join('')}</fieldset>
-    <label class="f">Jumlah<span class="rpi"><span aria-hidden="true">Rp</span><input name="jumlah" id="jumlah" class="num" inputmode="numeric" autocomplete="off" placeholder="0" maxlength="17" value="${x ? num(x.jumlah) : ''}"></span></label><p class="mute small num" id="nanti" data-saldo="${saldo}" aria-live="polite"></p></div>
+  const saldo = (rows.at(-1)?.saldo ?? state.data?.saldoAwal ?? 0) - (b0 ? b0.masuk - b0.keluar : 0);
+  open(b0 ? 'Ubah catatan' : x ? 'Ubah sebelum dikirim' : 'Catat transaksi', P.catat, `<div class="bk"><fieldset class="tm two seg"><legend class="sr">Jenis</legend>${[['keluar', 'Uang keluar'], ['masuk', 'Uang masuk']].map(([k, l]) => `<label class="btn"><input type="radio" class="sr" name="jenis" value="${k}" ${k === j ? 'checked' : ''}>${l}</label>`).join('')}</fieldset>
+    <label class="f">Jumlah<span class="rpi"><span aria-hidden="true">Rp</span><input name="jumlah" id="jumlah" class="num" inputmode="numeric" autocomplete="off" placeholder="0" maxlength="17" value="${x?.jumlah ? num(x.jumlah) : ''}"></span></label><p class="mute small num" id="nanti" data-saldo="${saldo}" aria-live="polite"></p></div>
     <div class="bk"><label class="f">Keterangan<input name="ket" maxlength="300" autocomplete="off" value="${esc(x?.ket)}"></label>
     <label class="f">Kategori<select name="kat"><option value="">Pilih kategori</option>${opsi.map((k) => `<option ${k === x?.kat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
-    <label class="f">Tanggal<input type="date" name="t" value="${x?.t || today()}"></label></div>`,
-    `${x ? `<button type="button" class="btn bad" data-act="buang" data-id="${esc(x.id)}">Hapus</button>` : ''}<button class="btn pri">Simpan ke Sheet</button>`, async (fd) => {
+    <label class="f">Tanggal<input type="date" name="t" value="${x ? x.t : today()}"></label></div>`,
+    `${x && !b0 ? `<button type="button" class="btn bad" data-act="buang" data-id="${esc(x.id)}">Hapus</button>` : ''}<button class="btn pri">${b0 ? 'Simpan perubahan' : 'Simpan ke Sheet'}</button>`, async (fd) => {
       const g = (k) => String(fd.get(k) || '').trim(), b = { id: x?.id || crypto.randomUUID(), t: g('t'), ket: g('ket'), kat: g('kat'), jenis: g('jenis'), jumlah: JUMLAH(g('jumlah')), galat: '', ubah: !!x };
-      if (!b.jumlah) return fail('Isi jumlahnya dulu.');
+      if (!b.jumlah && !(b0 && !b0.masuk && !b0.keluar && !b0.salahJumlah)) return fail('Isi jumlahnya dulu.');
       if (!b.ket) return fail('Isi keterangannya dulu.');
-      if (!b.kat) return fail('Pilih kategorinya dulu.');
+      if (!b.kat && !(b0 && !b0.kat)) return fail('Pilih kategorinya dulu.');
       if (!isDate(b.t)) return fail('Tanggalnya belum benar.');
+      if (b0) return kerjakan('ubah', b0, b);
       if (x && !state.antre.some((a) => a.id === x.id)) { shut(); return toast('Transaksi ini sudah masuk ke Sheet.'); }
       if (mengirim && x) return fail('Sedang dikirim. Tunggu sebentar.');
       const k = sudahAda(rows, b);
@@ -284,6 +285,55 @@ function nanti() {
   e.textContent = n ? `Saldo setelah ini ${rp(s)}` : `Saldo sekarang ${rp(s)}`;
 }
 
+/* ---------- mengubah dan menghapus baris Sheet ---------- */
+let versi = 0; // versi skrip di Sheet; 0 = belum diketahui
+const operasi = new Map(); // id perintah yang belum pasti hasilnya, supaya percobaan ulang tidak dikerjakan dua kali
+let sibuk = false;
+const siap = () => { if (!state.cfg) sambung(); else if (versi === 1) perbarui(); else return true; return false; };
+function ubah(d) {
+  const b = rows.find((x) => x.r === Number(d.r)); if (!b || !siap()) return;
+  if (rumit(b)) return toast('Baris ini tidak bisa diubah di aplikasi karena jumlahnya tidak biasa. Ubah langsung di Sheet.');
+  catat({ id: '', t: d.t || b.tgl || '', ket: b.ket, kat: b.kat, jenis: b.masuk ? 'masuk' : 'keluar', jumlah: b.masuk || b.keluar }, b);
+}
+async function hapus(d) {
+  const b = rows.find((x) => x.r === Number(d.r)); if (!b || !siap()) return;
+  const n = b.masuk - b.keluar;
+  if (await ask('Hapus catatan ini?', `"${b.ket || 'Tanpa keterangan'}"${n ? ` sebesar ${rp(Math.abs(n))}` : ''} akan dihapus dari Google Sheet.${n ? ` Saldo menjadi ${rp(rows.at(-1).saldo - n)}.` : ''}`, 'Hapus')) await kerjakan('hapus', b);
+}
+/** Kirim perintah ke Sheet. Dialog tetap terbuka sampai Sheet memastikan berhasil. */
+async function kerjakan(aksi, b, x) {
+  const f = $('.df', dlg), tb = f ? [...f.querySelectorAll('button')] : [], utama = tb.find((e) => (aksi === 'hapus' ? e.dataset.act === 'hapus' : e.matches('.pri'))), label = utama?.textContent;
+  if (sibuk) return;
+  const { lama } = b, kunci = JSON.stringify([aksi, b.r, lama, x && [x.t, x.ket, x.kat, x.jenis, x.jumlah]]);
+  if (!operasi.has(kunci)) operasi.set(kunci, crypto.randomUUID());
+  sibuk = true; tb.forEach((e) => { e.disabled = true; }); if (utama) utama.textContent = aksi === 'hapus' ? 'Menghapus...' : 'Menyimpan...'; $('.err', dlg).textContent = '';
+  try {
+    const { r } = aksi === 'hapus' ? await hapusBaris(state.cfg, operasi.get(kunci), b.r, lama) : await ubahBaris(state.cfg, operasi.get(kunci), b.r, lama, x);
+    operasi.delete(kunci); terkirim++;
+    const baris = aksi === 'hapus' ? state.data.baris.filter((o) => o.r !== b.r).map((o) => (o.r > b.r ? { ...o, r: o.r - 1 } : o))
+      : state.data.baris.map((o) => (o.r === r ? { r, t: x.t, ket: x.ket, kat: x.kat, masuk: '', keluar: '', [x.jenis]: String(x.jumlah) } : o));
+    ganti({ ...state, data: { ...state.data, baris } });
+    if (utama?.isConnected && dlg.open) shut();
+    refresh(); toast(aksi === 'hapus' ? 'Catatan dihapus dari Sheet.' : 'Perubahan tersimpan di Sheet.'); setTimeout(() => muat(true), 2500);
+  } catch (e) {
+    if (e.code === 'permintaan') { versi = 1; dirty = false; return perbarui(); }
+    if (e.code === 'berubah') { operasi.delete(kunci); muat(true); }
+    const m = e.code === 'jaringan' ? 'Belum berhasil karena internet terputus. Coba lagi.' : e.message;
+    if (utama?.isConnected && dlg.open) fail(m); else toast(m);
+  } finally { sibuk = false; tb.forEach((e) => { e.disabled = false; }); if (utama) utama.textContent = label; }
+}
+function perbarui() {
+  open('Perbarui skrip', P.sheet, `<div class="bk"><h3>Satu langkah lagi supaya bisa mengubah dan menghapus</h3><p class="mute small">Lakukan di komputer dengan akun pemilik Sheet. Alamat dan kode rahasianya tetap sama.</p><ol class="lgk">
+    <li>Buka Google Sheet, pilih <b>Ekstensi</b> lalu <b>Apps Script</b>.${linkSheet('Buka Google Sheet')}</li>
+    <li>Hapus semua isi editornya, lalu tempel skrip yang baru. Tekan ikon <b>Simpan</b>.<button type="button" class="btn" data-act="salin">Salin skrip baru</button></li>
+    <li>Pilih <b>Terapkan</b>, lalu <b>Kelola deployment</b>.</li>
+    <li>Tekan ikon pensil. Di bagian <b>Versi</b> pilih <b>Versi baru</b>, lalu tekan <b>Terapkan</b>.</li></ol><p class="mute small">Jangan memilih Deployment baru, karena alamatnya akan berganti.</p></div>`,
+    '<button class="btn pri">Sudah, periksa lagi</button>', async () => {
+      const b = $('.df .pri', dlg); if (b.disabled) return; b.disabled = true; b.textContent = 'Memeriksa...';
+      try { versi = await cekSkrip(state.cfg); if (versi < 2) fail('Skripnya masih versi lama. Pastikan Versi baru sudah dipilih di Kelola deployment.'); else if (b.isConnected) { shut(); toast('Skrip sudah terbaru.'); } } catch (e) { if (b.isConnected) fail(e.message); } finally { b.disabled = false; b.textContent = 'Sudah, periksa lagi'; }
+    });
+}
+
 /* ---------- menyambungkan skrip penyimpan ---------- */
 function sambung() {
   open('Aktifkan pencatatan', P.sheet, `<div class="bk"><h3>Siapkan sekali saja, di komputer</h3><p class="mute small">Google perlu izin dari pemilik Sheet sebelum aplikasi boleh menambah catatan.</p><ol class="lgk">
@@ -292,7 +342,7 @@ function sambung() {
     <li>Tekan ikon <b>Simpan</b>. Pilih fungsi <b>pasang</b> di bagian atas, lalu <b>Jalankan</b> dan izinkan aksesnya. Kalau muncul peringatan, pilih <b>Lanjutan</b> lalu buka proyeknya.</li>
     <li>Salin kode setelah tulisan KODE RAHASIA di <b>Log eksekusi</b>.</li>
     <li>Pilih <b>Terapkan</b>, <b>Deployment baru</b>, jenis <b>Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>. Tekan <b>Terapkan</b>, lalu salin alamat yang berakhiran /exec.</li></ol></div>
-    <div class="bk"><label class="f">Alamat aplikasi web<input name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/.../exec" value="${esc(state.cfg?.url)}"></label><label class="f">Kode rahasia<input name="kode" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="mute small">Siapa pun yang punya alamat dan kode ini bisa menambah catatan ke Sheet Anda.</p></div>`,
+    <div class="bk"><label class="f">Alamat aplikasi web<input name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/.../exec" value="${esc(state.cfg?.url)}"></label><label class="f">Kode rahasia<input name="kode" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="mute small">Siapa pun yang punya alamat dan kode ini bisa menambah, mengubah, dan menghapus catatan di Sheet Anda.</p></div>`,
     '<button class="btn pri">Sambungkan</button>', async (fd) => {
       const b = $('.df .pri', dlg), cfg = { url: String(fd.get('url')).trim(), kode: String(fd.get('kode')).trim().toLowerCase() };
       if (b.disabled) return;
@@ -302,14 +352,14 @@ function sambung() {
       try { await pakai(cfg); if (b.isConnected && dlg.open) { shut(); if (!state.antre.length) catat(); } } catch (e) { if (b.isConnected) fail(e.message); else toast(e.message); } finally { b.disabled = false; b.textContent = 'Sambungkan'; }
     });
 }
-async function pakai(cfg) { await cekSkrip(cfg); if (ganti({ ...state, cfg })) { toast('Pencatatan aktif.'); kirim(); } }
+async function pakai(cfg) { versi = await cekSkrip(cfg); if (ganti({ ...state, cfg })) { toast('Pencatatan aktif.'); kirim(); } }
 /** Tautan dari perangkat lain. Kode langsung dibuang dari bilah alamat. */
 function sambungDariTautan() {
   if (!location.hash.startsWith('#sambung=')) return false;
   const cfg = readLink(location.hash);
   history.replaceState(null, '', '#beranda'); navigate();
   if (!cfg) { toast('Tautan tidak lengkap. Salin lagi dari perangkat asal.'); return true; }
-  ask('Aktifkan pencatatan di sini?', 'Perangkat ini akan bisa menambah transaksi ke Google Sheet.', 'Aktifkan', P.sheet).then((y) => y && pakai(cfg).catch((e) => toast(e.message)));
+  ask('Aktifkan pencatatan di sini?', 'Perangkat ini akan bisa menambah, mengubah, dan menghapus transaksi di Google Sheet.', 'Aktifkan', P.sheet).then((y) => y && pakai(cfg).catch((e) => toast(e.message)));
   return true;
 }
 const salinTeks = async (t, m) => { try { await navigator.clipboard.writeText(t); toast(m); } catch { toast('Tidak bisa menyalin otomatis di browser ini.'); } };
@@ -318,14 +368,14 @@ const salinTeks = async (t, m) => { try { await navigator.clipboard.writeText(t)
 function rincian(d) {
   const b = rows.find((x) => x.r === Number(d.r)); if (!b) return;
   const t = temuan.filter((x) => x.baris.some((y) => y.r === b.r)), li = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
-  open('Rincian catatan', P.catat, `<div class="bk"><h3>${esc(b.ket || 'Tanpa keterangan')}</h3><p class="tb">${uang(b)}</p><dl class="rinci num">${li('Tanggal', b.tgl ? fmt(b.tgl, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : esc(b.t || 'Belum diisi'))}${li('Kategori', esc(b.kat || 'Belum diisi'))}${li('Saldo setelahnya', rp(b.saldo))}${li('Letak di Sheet', `Baris ${b.r}`)}</dl></div>
-    ${t.map((x) => `<div class="bk"><h3>${badge(P.awas)}${JENIS[x.jenis][0]}</h3><p>${JENIS[x.jenis][1](x)}</p></div>`).join('')}`, linkSheet('Ubah di Google Sheet', 'pri', b.r));
+  open('Rincian catatan', P.catat, `<div class="bk"><h3>${esc(b.ket || 'Tanpa keterangan')}</h3><p class="tb">${uang(b)}</p><dl class="rinci num">${li('Tanggal', b.tgl ? fmt(b.tgl, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : esc(b.t || 'Belum diisi'))}${li('Kategori', esc(b.kat || 'Belum diisi'))}${li('Saldo setelahnya', rp(b.saldo))}${li('Letak di Sheet', `<a href="${alamat(b.r)}" target="_blank" rel="noopener">Baris ${b.r}</a>`)}</dl></div>
+    ${t.map((x) => `<div class="bk"><h3>${badge(P.awas)}${JENIS[x.jenis][0]}</h3><p>${JENIS[x.jenis][1](x)}</p></div>`).join('')}`, `<button type="button" class="btn bad" data-act="hapus" data-r="${b.r}">Hapus</button><button type="button" class="btn pri" data-act="ubah" data-r="${b.r}" ${t.find((x) => x.usul) ? `data-t="${t.find((x) => x.usul).usul}"` : ''}>${t.some((x) => x.usul) ? 'Betulkan atau ubah' : 'Ubah'}</button>`);
 }
 function pengaturan() {
   const t = window.tema();
   open('Pengaturan', P.atur, `<div class="bk"><h3>${badge(P.tema)}Tampilan</h3><div class="tm" role="group" aria-label="Mode tampilan">${Object.entries(TEMA).map(([k, l]) => `<button type="button" class="btn" data-act="tema" data-t="${k}" aria-pressed="${k === t}">${l}</button>`).join('')}</div></div>
-    <div class="bk"><h3>${badge(P.sheet)}Google Sheet</h3><p class="mute small">Catatan baru dari aplikasi masuk ke tab Transaksi. Untuk mengubah atau menghapus catatan lama, lakukan di Sheet.</p>${linkSheet('Buka Google Sheet')}</div>
-    <div class="bk"><h3>${badge(P.kirim)}Pencatatan</h3><p class="mute small">${state.cfg ? 'Aktif. Tautan untuk HP lain berisi kode rahasia, jadi kirim hanya ke orang yang boleh mencatat.' : 'Belum aktif di perangkat ini.'}</p><div class="${state.cfg ? 'tm two' : 'tm one'}">${state.cfg ? '<button type="button" class="btn" data-act="tautan">Salin tautan</button><button type="button" class="btn" data-act="lepas">Lepas</button>' : '<button type="button" class="btn" data-act="sambung">Aktifkan</button>'}</div></div>
+    <div class="bk"><h3>${badge(P.sheet)}Google Sheet</h3><p class="mute small">Catatan baru dari aplikasi masuk ke tab Transaksi. Ketuk sebuah catatan untuk mengubah atau menghapusnya.</p>${linkSheet('Buka Google Sheet')}</div>
+    <div class="bk"><h3>${badge(P.kirim)}Pencatatan</h3><p class="mute small">${state.cfg ? versi === 1 ? 'Skrip di Sheet perlu diperbarui supaya bisa mengubah dan menghapus.' : 'Aktif. Tautan untuk HP lain berisi kode rahasia, jadi kirim hanya ke orang yang boleh mencatat.' : 'Belum aktif di perangkat ini.'}</p><div class="${state.cfg ? 'tm two' : 'tm one'}">${state.cfg ? '<button type="button" class="btn" data-act="tautan">Salin tautan</button><button type="button" class="btn" data-act="lepas">Lepas</button>' + (versi === 1 ? '<button type="button" class="btn pri lebar" data-act="perbarui">Perbarui skrip</button>' : '') : '<button type="button" class="btn" data-act="sambung">Aktifkan</button>'}</div></div>
     ${state.data ? `<div class="bk"><h3>${badge(P.berkas)}Salinan data</h3><p class="mute small">Unduh catatan yang sedang tampil sebagai cadangan.</p><button type="button" class="btn" data-act="unduh">Unduh salinan</button></div>` : ''}`);
 }
 
@@ -337,7 +387,7 @@ function pilihBulan(b) {
   if (f) ($(`#bulan [data-n="${f}"]:not(:disabled)`) || $('#bulan button:not(:disabled)')).focus();
 }
 const ACT = {
-  rincian, settings: pengaturan, tutup: dismiss, ya: () => reply(true), tidak: () => reply(false), sambung, catat: () => catat(), kirim: () => kirim(), antre: (d) => catat(state.antre.find((a) => a.id === d.id)),
+  rincian, ubah, hapus, perbarui, settings: pengaturan, tutup: dismiss, ya: () => reply(true), tidak: () => reply(false), sambung, catat: () => catat(), kirim: () => kirim(), antre: (d) => catat(state.antre.find((a) => a.id === d.id)),
   buang: async (d) => { if (mengirim) return fail('Sedang dikirim. Tunggu sebentar.'); if (!(await ask('Hapus transaksi ini?', 'Transaksi ini dihapus dari perangkat ini dan tidak akan dikirim.', 'Hapus'))) return; if (ganti({ ...state, antre: state.antre.filter((a) => a.id !== d.id) })) { shut(); refresh(); toast('Transaksi dihapus.'); } },
   lepas: async () => { if (!(await ask('Lepas dari perangkat ini?', 'Kode rahasia dihapus dari perangkat ini. Data di Sheet dan transaksi yang belum terkirim tetap ada.', 'Lepas'))) return; if (ganti({ ...state, cfg: null })) { shut(); toast('Pencatatan dilepas.'); } },
   salin: async () => { let t; try { const r = await fetch('apps-script/BukuKas.gs'); if (!r.ok) throw 0; t = await r.text(); } catch { return toast('Skrip gagal dimuat. Periksa internet lalu coba lagi.'); } salinTeks(t, 'Skrip disalin.'); },
@@ -360,4 +410,5 @@ addEventListener('online', () => kirim(true));
 
 if (!sambungDariTautan()) navigate();
 tandai(); muat(true); kirim(true);
+if (state.cfg) cekSkrip(state.cfg).then((v) => { versi = v; }).catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

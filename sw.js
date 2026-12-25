@@ -1,5 +1,5 @@
 // Jaringan dulu agar versi baru langsung terpakai; cache dipakai saat offline.
-const CACHE = 'bukukas-v2';
+const CACHE = 'bukukas-v3';
 const FILES = ['./', 'css/style.css', 'js/app.js', 'js/logic.js', 'js/sync.js', 'apps-script/BukuKas.gs', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-180.png', 'img/ikon-512.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2',
   'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
