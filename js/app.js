@@ -1,5 +1,5 @@
-import { normalize, susun, terbaru, jumlah, tahunAda, perBulan, perKategori, periksa, batas, geserBulan, today } from './logic.js?v=1';
-import { ambil, alamat } from './sync.js?v=1';
+import { normalize, susun, terbaru, jumlah, tahunAda, perBulan, perKategori, periksa, batas, geserBulan, today, isDate, rapikanAntre, sudahAda } from './logic.js?v=2';
+import { ambil, alamat, tambah, cekSkrip, validUrl, validCode, makeLink, readLink } from './sync.js?v=2';
 
 const KUNCI = 'bukukas.v1';
 const $ = (s, r = document) => r.querySelector(s);
@@ -15,7 +15,8 @@ const bulan = (b) => fmt(`${b}-01`, { month: 'long', year: 'numeric' });
 /* ---------- data: salinan terakhir dari Sheet, disimpan hanya di perangkat ini ---------- */
 function load() {
   let x; try { x = JSON.parse(localStorage.getItem(KUNCI)); } catch { x = null; }
-  return { data: normalize(x?.data), abai: Array.isArray(x?.abai) ? x.abai.filter((i) => typeof i === 'string') : [] };
+  const c = x?.cfg;
+  return { cfg: c && validUrl(c.url) && validCode(c.kode) ? { url: c.url, kode: c.kode } : null, antre: rapikanAntre(x?.antre), data: normalize(x?.data), abai: Array.isArray(x?.abai) ? x.abai.filter((i) => typeof i === 'string') : [] };
 }
 let state = load(), rows, temuan;
 function hitung() { rows = state.data ? susun(state.data) : []; temuan = periksa(rows, today()).filter((t) => !state.abai.includes(t.id)); }
@@ -27,7 +28,7 @@ function ganti(baru) {
 addEventListener('storage', (e) => { if (e.key === 'bukukas.tema') window.tema(); if (e.key === KUNCI) { state = load(); hitung(); render(); } });
 
 /* ---------- ikon ---------- */
-const P = { rumah: '<path d="M4 11l8-7 8 7v8.5H4zM10 19.500v-5h4v5"/>', daftar: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"/>', grafik: '<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>', cek: '<path d="M5 12.500l4.5 4.500L19 7.5"/>',
+const P = { plus: '<path d="M12 5v14M5 12h14"/>', kirim: '<path d="M12 19V6M6.500 11.500L12 6l5.500 5.500"/>', rumah: '<path d="M4 11l8-7 8 7v8.5H4zM10 19.500v-5h4v5"/>', daftar: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"/>', grafik: '<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>', cek: '<path d="M5 12.500l4.5 4.500L19 7.5"/>',
   atur: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', tema: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.500v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>',
   berkas: '<path d="M12 4v10M8 10.500l4 4 4-4M5 19.500h14"/>', catat: '<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2zM9 8.500h6M9 12.500h6"/>', awas: '<path d="M12 4l9 15.500H3zM12 10v4M12 16.700v.1"/>', cari: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   sheet: '<rect x="4.500" y="3.500" width="15" height="17" rx="2"/><path d="M4.500 9h15M4.500 14.500h15M10.500 9v11.500"/>', kiri: '<path d="M14.500 6l-6 6 6 6"/>', kanan: '<path d="M9.500 6l6 6-6 6"/>' };
@@ -41,6 +42,7 @@ const keFilter = (j, x) => `#catatan/${j}:${encodeURIComponent(x)}`;
 const uang = (b) => (b.masuk ? `<b class="amt in num">+${rp(b.masuk)}</b>` : b.keluar ? `<b class="amt num">−${rp(b.keluar)}</b>` : '<b class="amt mute">Belum diisi</b>');
 const bermasalah = (b) => temuan.some((t) => t.baris.some((x) => x.r === b.r));
 const card = (b, n) => `<li class="card" data-card="${b.r}" style="--n:${n}"><span class="day" aria-hidden="true">${b.tgl ? `<b class="num">${Number(b.tgl.slice(8))}</b>${fmt(b.tgl, { month: 'short' })}` : '<b>?</b>'}</span><div class="isi"><h3>${esc(b.ket || 'Tanpa keterangan')}</h3><p class="bar"><span class="mute small">${esc(b.kat || 'Tanpa kategori')}${bermasalah(b) ? ' · <span class="t-awas">Perlu dicek</span>' : ''}</span>${uang(b)}</p></div><button class="open" data-act="rincian" data-r="${b.r}" aria-label="Rincian ${esc(b.ket)}, ${b.tgl ? tgl(b.tgl) : 'tanpa tanggal'}"></button></li>`;
+const antrean = () => (state.antre.length ? `<section class="antre"><div class="head"><h2>Belum terkirim ke Sheet</h2><button class="btn" data-act="kirim">Kirim lagi</button></div><ul class="cards">${state.antre.map((x) => `<li class="card" data-card="a${esc(x.id)}"><span class="day" aria-hidden="true"><b class="num">${Number(x.t.slice(8))}</b>${fmt(x.t, { month: 'short' })}</span><div class="isi"><h3>${esc(x.ket)}</h3><p class="bar"><span class="t-awas small">${esc(x.galat || 'Menunggu dikirim')}</span>${uang({ masuk: 0, keluar: 0, [x.jenis]: x.jumlah })}</p></div><button class="open" data-act="antre" data-id="${esc(x.id)}" aria-label="Ubah ${esc(x.ket)}, belum terkirim"></button></li>`).join('')}</ul><p class="mute small">Belum terhitung di saldo.</p></section>` : '');
 const cards = (a) => `<ul class="cards">${a.map((b, i) => card(b, Math.min(i, 8))).join('')}</ul>`;
 const pembuka = () => (galat ? `<div class="empty">${badge(P.awas, 'amber')}<h1>Data belum bisa dimuat</h1><p>${esc(galat)}</p><button class="btn pri" data-act="muat">Coba lagi</button></div>`
   : '<div class="panel buku tunggu" role="status"><p class="lab">Mengambil catatan dari Google Sheet...</p><i></i><i></i><i></i></div>');
@@ -51,8 +53,8 @@ function beranda() {
   const stat = (b, l) => { const x = k(b); return `<a class="stat" href="${keFilter('b', b)}"><span class="mute">${l}, ${bulan(b)}</span><b class="num">${x.keluar ? rp(x.keluar) : 'Belum ada'}</b><span class="mute small">keluar dalam ${x.n} catatan${x.masuk ? `, masuk ${rp(x.masuk)}` : ''}</span></a>`; };
   const g = temuan.filter((t) => t.jenis === 'ganda').length;
   return `<div class="panel buku"><p class="lab">Saldo sekarang</p><h1 class="big num">${akhir < 0 ? '−' : ''}Rp<span data-count="${Math.abs(akhir)}">${num(Math.abs(akhir))}</span></h1>
-    <dl class="kertas num"><div><dt>Saldo awal</dt><dd>${awal === null ? 'Belum diisi' : rp(awal)}</dd></div><div><dt>Uang masuk</dt><dd>${j.masuk ? `+${rp(j.masuk)}` : 'Belum ada'}</dd></div><div><dt>Uang keluar</dt><dd>${j.keluar ? `−${rp(j.keluar)}` : 'Belum ada'}</dd></div><div class="tot"><dt>Saldo akhir</dt><dd>${rp(akhir)}</dd></div></dl></div>
-  <p class="mute small waktu" id="waktu">${waktu()}</p>
+    <dl class="kertas num"><div><dt>Saldo awal</dt><dd>${awal === null ? 'Belum diisi' : rp(awal)}</dd></div><div><dt>Uang masuk</dt><dd>${j.masuk ? `+${rp(j.masuk)}` : 'Belum ada'}</dd></div><div><dt>Uang keluar</dt><dd>${j.keluar ? `−${rp(j.keluar)}` : 'Belum ada'}</dd></div><div class="tot"><dt>Saldo akhir</dt><dd>${rp(akhir)}</dd></div></dl><button class="btn lit" data-act="catat">${svg(P.plus)}Catat transaksi</button></div>
+  <p class="mute small waktu" id="waktu">${waktu()}</p>${antrean()}
   ${temuan.length ? `<a class="alert" href="#cek">${badge(P.awas, 'amber')}<span><b>${temuan.length} hal perlu diperiksa</b><span class="mute small">${g ? `${g} catatan mungkin tertulis dua kali` : 'Tanggal atau jumlah belum pas'}</span></span>${svg(P.kanan)}</a>` : ''}
   <div class="stats">${stat(kini, 'Bulan ini')}${stat(lalu, 'Bulan lalu')}</div>
   <section><div class="head"><h2>Catatan terbaru</h2><a href="#catatan">Lihat semua</a></div>${rows.length ? cards(terbaru(rows).slice(0, 4)) : '<p class="empty">Belum ada catatan di tab Transaksi.</p>'}</section>`;
@@ -71,7 +73,7 @@ function catatan() {
   if (!state.data) return pembuka();
   const kat = [...new Set(rows.map((b) => b.kat || 'Tanpa kategori'))].sort((a, b) => a.localeCompare(b, 'id'));
   const chip = (f, l, h) => `<a href="${h}" ${f === filter ? 'aria-current="true"' : ''}>${esc(l)}</a>`;
-  return `<div class="head"><h1>Catatan</h1>${linkSheet('Catat di Sheet', 'pri')}</div>
+  return `<div class="head"><h1>Catatan</h1><button class="btn pri" data-act="catat">${svg(P.plus)}Catat</button></div>${antrean()}
   <label class="find">${svg(P.cari)}<input type="search" id="q" placeholder="Cari keterangan" aria-label="Cari keterangan" value="${esc(cari)}"></label>
   <div class="chips">${chip('semua', 'Semua', '#catatan')}${filter[0] === 'b' ? chip(filter, bulan(filter.slice(2)), keFilter('b', filter.slice(2))) : ''}${kat.map((k) => chip(`k:${k}`, k, keFilter('k', k))).join('')}</div><div id="rows">${baris()}</div>`;
 }
@@ -165,7 +167,7 @@ function transit(swap, luncur) {
 // Selama transisi, sentuhan ditangkap lapisan transisi. Teruskan ke tombol di bawahnya supaya tidak ada ketukan yang hilang.
 addEventListener('pointerdown', (e) => { dropped = !!running && e.target === document.documentElement; if (dropped) running.skipTransition(); }, true);
 addEventListener('click', (e) => { if (dropped && e.target === document.documentElement) { dropped = false; document.elementFromPoint(e.clientX, e.clientY)?.closest('a,button,summary,input,label')?.click(); } }, true);
-addEventListener('hashchange', navigate);
+addEventListener('hashchange', () => { if (!sambungDariTautan()) navigate(); });
 /** Gambar ulang setelah data berubah; kartu yang pindah tempat meluncur. */
 const refresh = () => { document.documentElement.dataset.go = 'saring'; if (!document.startViewTransition || calm()) render(); else transit(() => render(), true); };
 
@@ -173,13 +175,29 @@ const refresh = () => { document.documentElement.dataset.go = 'saring'; if (!doc
 let tt;
 function toast(m) { const t = $('#toast'); $('span', t).textContent = m; if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); requestAnimationFrame(() => t.classList.add('show')); clearTimeout(tt); tt = setTimeout(() => { t.classList.remove('show'); setTimeout(() => { if (!t.classList.contains('show') && t.matches(':popover-open')) t.hidePopover(); }, 400); }, 3200); }
 
-const dlg = $('#dlg');
-function open(title, icon, body, foot) {
-  dlg.style.transform = '';
-  dlg.innerHTML = `<div class="dh"><i class="grab" aria-hidden="true"></i>${badge(icon)}<h2 id="dlg-title">${esc(title)}</h2><button type="button" class="iconbtn x" data-act="tutup" aria-label="Tutup">${svg('<path d="M7 7l10 10M17 7L7 17"/>')}</button></div><div class="db">${body}</div>${foot ? `<div class="df">${foot}</div>` : ''}`;
+const dlg = $('#dlg'), askDlg = $('#ask');
+let onSubmit = null, dirty = false, answer = null;
+function open(title, icon, body, foot, submit) {
+  onSubmit = submit; dirty = false; dlg.style.transform = '';
+  dlg.innerHTML = `<form novalidate><div class="dh"><i class="grab" aria-hidden="true"></i>${badge(icon)}<h2 id="dlg-title">${esc(title)}</h2><button type="button" class="iconbtn x" data-act="tutup" aria-label="Tutup">${svg('<path d="M7 7l10 10M17 7L7 17"/>')}</button></div><div class="db">${body}<p class="err" role="alert"></p></div>${foot ? `<div class="df">${foot}</div>` : ''}</form>`;
   if (!dlg.open) dlg.showModal();
 }
-const dismiss = () => { dlg.style.transform = ''; dlg.close(); };
+const fail = (m) => { const e = $('.err', dlg); e.textContent = m; e.scrollIntoView({ block: 'nearest' }); if (!calm()) $('.df', dlg)?.animate([0, -7, 6, -4, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 340, easing: 'ease-out' }); };
+/** Pengganti confirm() bawaan browser. */
+function ask(title, text, yes, icon) {
+  answer?.(false);
+  askDlg.innerHTML = `${badge(icon || P.awas, icon ? '' : 'red')}<h2 id="ask-title">${esc(title)}</h2><p id="ask-text">${esc(text)}</p><div class="ab"><button class="btn" data-act="tidak">Batal</button><button class="btn ${icon ? 'pri' : 'red'}" data-act="ya">${esc(yes)}</button></div>`;
+  if (!askDlg.open) askDlg.showModal();
+  return new Promise((ok) => { answer = ok; });
+}
+const reply = (v) => { const f = answer; answer = null; askDlg.close(); f?.(v); };
+askDlg.addEventListener('cancel', (e) => { e.preventDefault(); reply(false); });
+askDlg.addEventListener('click', (e) => { if (e.target === askDlg) reply(false); });
+async function dismiss() { if (dirty && !(await ask('Buang isian ini?', 'Perubahan yang belum disimpan akan hilang.', 'Buang'))) { dlg.style.transform = ''; return; } shut(); }
+const shut = () => { dirty = false; dlg.style.transform = ''; dlg.close(); };
+dlg.addEventListener('submit', (e) => { e.preventDefault(); onSubmit?.(new FormData(e.target)); });
+dlg.addEventListener('cancel', (e) => { e.preventDefault(); dismiss(); });
+dlg.addEventListener('input', (e) => { if (e.target.name) dirty = true; });
 let luar = false, drag = null;
 dlg.addEventListener('pointerdown', (e) => { luar = e.target === dlg; const h = e.target.closest('.dh'); if (h && !e.target.closest('button') && innerWidth < 760) { drag = { y: e.clientY, t: e.timeStamp, d: 0 }; h.setPointerCapture(e.pointerId); dlg.classList.add('drag'); } });
 dlg.addEventListener('pointermove', (e) => { if (drag) { drag.d = Math.max(0, e.clientY - drag.y); dlg.style.transform = `translateY(${drag.d}px)`; } });
@@ -197,18 +215,104 @@ function pilihTema(t, b) {
   running.ready.then(() => root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px at ${x}px ${y}px)`] }, { duration: 550, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
 }
 /* ---------- mengambil data ---------- */
-let memuat = false;
+let memuat = false, terkirim = 0;
 const waktu = () => (memuat ? 'Mengambil data terbaru dari Sheet...' : state.data ? `Data Sheet per ${new Date(state.data.waktu).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '');
 const tandai = () => { $('#muat').classList.toggle('putar', memuat); if ($('#waktu')) $('#waktu').textContent = waktu(); };
 /** Ambil data terbaru. diam: dijalankan sendiri oleh aplikasi, jadi hanya kegagalan yang diberitahukan. */
 async function muat(diam) {
   if (memuat) return;
-  memuat = true; if (galat) { galat = ''; render(); } tandai();
+  const n0 = terkirim; memuat = true; if (galat) { galat = ''; render(); } tandai();
   try {
-    const d = await ambil(), isi = (x) => JSON.stringify({ ...x, waktu: 0 }), beda = isi(d) !== isi(state.data);
+    const d = await ambil(), basi = n0 !== terkirim, isi = (x) => JSON.stringify({ ...x, waktu: 0 }), beda = isi(d) !== isi(state.data);
+    if (basi) return; // ada transaksi yang masuk selagi data diambil; pengambilan berikutnya memuatnya
     if (ganti({ ...state, data: d })) { if (beda) { document.documentElement.classList.remove('kosong'); refresh(); } if (!diam) toast(beda ? 'Data terbaru dimuat.' : 'Sudah yang terbaru.'); }
   } catch (e) { if (state.data) toast(e.message); else { galat = e.message; render(); } } finally { memuat = false; tandai(); }
 }
+
+/* ---------- mencatat transaksi ---------- */
+let mengirim = false;
+/** Kirim semua yang mengantre, satu per satu. Yang gagal tetap tersimpan di perangkat ini. */
+async function kirim(diam) {
+  if (mengirim || !state.antre.length) return;
+  if (!state.cfg) { if (!diam) sambung(); return; }
+  mengirim = true; let ok = 0, pesan = '', pesanUlang = 0, putus = false;
+  for (const { id } of [...state.antre]) {
+    const x = state.antre.find((a) => a.id === id); if (!x) continue;
+    try {
+      const { r, ulang } = await tambah(state.cfg, x); terkirim++; ok++;
+      // Kiriman sebelumnya ternyata sudah sampai, jadi perubahan sesudahnya tidak ikut tercatat.
+      if (ulang && x.ubah) pesanUlang = r;
+      const b = { r, t: x.t, ket: x.ket, kat: x.kat, masuk: '', keluar: '', [x.jenis]: String(x.jumlah) };
+      ganti({ ...state, antre: state.antre.filter((a) => a.id !== id), data: state.data && { ...state.data, baris: [...state.data.baris.filter((o) => o.r !== r), b] } });
+    } catch (e) {
+      pesan = e.message; putus = e.code === 'jaringan'; ganti({ ...state, antre: state.antre.map((a) => (a.id === id ? { ...a, galat: e.code === 'jaringan' ? 'Menunggu internet' : e.message } : a)) });
+      if (e.code !== 'isi') break; // sisanya akan gagal dengan sebab yang sama
+    }
+  }
+  mengirim = false; refresh();
+  if (pesan) { if (!diam) toast(putus ? 'Belum terkirim. Tersimpan di perangkat ini dan dikirim lagi saat internet kembali.' : `Belum terkirim, tersimpan di perangkat ini. ${pesan}`); } else if (pesanUlang) toast(`Transaksi ini sudah masuk sebelumnya di baris ${pesanUlang}. Ubah isinya di Sheet.`); else if (ok) toast(ok > 1 ? `${ok} transaksi masuk ke Sheet.` : 'Transaksi masuk ke Sheet.');
+  if (ok) setTimeout(() => muat(true), 2500);
+}
+const JUMLAH = (s) => Number(String(s).replace(/\D/g, '')) || 0;
+/** x: transaksi yang belum terkirim dan sedang diubah. */
+function catat(x) {
+  if (!state.cfg) return sambung();
+  const kat = state.data?.kategori.length ? state.data.kategori : [...new Set(rows.map((b) => b.kat).filter(Boolean))], opsi = x?.kat && !kat.includes(x.kat) ? [x.kat, ...kat] : kat, j = x?.jenis || 'keluar';
+  const saldo = rows.at(-1)?.saldo ?? state.data?.saldoAwal ?? 0;
+  open(x ? 'Ubah sebelum dikirim' : 'Catat transaksi', P.catat, `<div class="bk"><fieldset class="tm two seg"><legend class="sr">Jenis</legend>${[['keluar', 'Uang keluar'], ['masuk', 'Uang masuk']].map(([k, l]) => `<label class="btn"><input type="radio" class="sr" name="jenis" value="${k}" ${k === j ? 'checked' : ''}>${l}</label>`).join('')}</fieldset>
+    <label class="f">Jumlah<span class="rpi"><span aria-hidden="true">Rp</span><input name="jumlah" id="jumlah" class="num" inputmode="numeric" autocomplete="off" placeholder="0" maxlength="17" value="${x ? num(x.jumlah) : ''}"></span></label><p class="mute small num" id="nanti" data-saldo="${saldo}" aria-live="polite"></p></div>
+    <div class="bk"><label class="f">Keterangan<input name="ket" maxlength="300" autocomplete="off" value="${esc(x?.ket)}"></label>
+    <label class="f">Kategori<select name="kat"><option value="">Pilih kategori</option>${opsi.map((k) => `<option ${k === x?.kat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+    <label class="f">Tanggal<input type="date" name="t" value="${x?.t || today()}"></label></div>`,
+    `${x ? `<button type="button" class="btn bad" data-act="buang" data-id="${esc(x.id)}">Hapus</button>` : ''}<button class="btn pri">Simpan ke Sheet</button>`, async (fd) => {
+      const g = (k) => String(fd.get(k) || '').trim(), b = { id: x?.id || crypto.randomUUID(), t: g('t'), ket: g('ket'), kat: g('kat'), jenis: g('jenis'), jumlah: JUMLAH(g('jumlah')), galat: '', ubah: !!x };
+      if (!b.jumlah) return fail('Isi jumlahnya dulu.');
+      if (!b.ket) return fail('Isi keterangannya dulu.');
+      if (!b.kat) return fail('Pilih kategorinya dulu.');
+      if (!isDate(b.t)) return fail('Tanggalnya belum benar.');
+      if (x && !state.antre.some((a) => a.id === x.id)) { shut(); return toast('Transaksi ini sudah masuk ke Sheet.'); }
+      if (mengirim && x) return fail('Sedang dikirim. Tunggu sebentar.');
+      const k = sudahAda(rows, b);
+      if (k && !(await ask('Sudah pernah dicatat?', `Mirip dengan baris ${k.r}: ${k.ket}, ${tgl(k.tgl)}, ${rp(b.jumlah)}.`, 'Tetap catat', P.catat))) return;
+      if (ganti({ ...state, antre: x ? state.antre.map((a) => (a.id === x.id ? b : a)) : [...state.antre, b] })) { shut(); refresh(); kirim(); }
+    });
+  nanti();
+}
+function nanti() {
+  const e = $('#nanti'); if (!e) return;
+  const n = JUMLAH($('#jumlah').value), s = Number(e.dataset.saldo) + (dlg.querySelector('[name=jenis]:checked').value === 'masuk' ? n : -n);
+  e.textContent = n ? `Saldo setelah ini ${rp(s)}` : `Saldo sekarang ${rp(s)}`;
+}
+
+/* ---------- menyambungkan skrip penyimpan ---------- */
+function sambung() {
+  open('Aktifkan pencatatan', P.sheet, `<div class="bk"><h3>Siapkan sekali saja, di komputer</h3><p class="mute small">Google perlu izin dari pemilik Sheet sebelum aplikasi boleh menambah catatan.</p><ol class="lgk">
+    <li>Buka Google Sheet, pilih <b>Ekstensi</b> lalu <b>Apps Script</b>.${linkSheet('Buka Google Sheet')}</li>
+    <li>Hapus isi editornya, lalu tempel skrip ini.<button type="button" class="btn" data-act="salin">Salin skrip</button></li>
+    <li>Tekan ikon <b>Simpan</b>. Pilih fungsi <b>pasang</b> di bagian atas, lalu <b>Jalankan</b> dan izinkan aksesnya. Kalau muncul peringatan, pilih <b>Lanjutan</b> lalu buka proyeknya.</li>
+    <li>Salin kode setelah tulisan KODE RAHASIA di <b>Log eksekusi</b>.</li>
+    <li>Pilih <b>Terapkan</b>, <b>Deployment baru</b>, jenis <b>Aplikasi web</b>. Jalankan sebagai <b>Saya</b>, akses <b>Siapa saja</b>. Tekan <b>Terapkan</b>, lalu salin alamat yang berakhiran /exec.</li></ol></div>
+    <div class="bk"><label class="f">Alamat aplikasi web<input name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/.../exec" value="${esc(state.cfg?.url)}"></label><label class="f">Kode rahasia<input name="kode" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="mute small">Siapa pun yang punya alamat dan kode ini bisa menambah catatan ke Sheet Anda.</p></div>`,
+    '<button class="btn pri">Sambungkan</button>', async (fd) => {
+      const b = $('.df .pri', dlg), cfg = { url: String(fd.get('url')).trim(), kode: String(fd.get('kode')).trim().toLowerCase() };
+      if (b.disabled) return;
+      if (!validUrl(cfg.url)) return fail('Alamatnya harus diawali https://script.google.com/ dan diakhiri /exec.');
+      if (!validCode(cfg.kode)) return fail('Kode rahasia terdiri dari 32 huruf dan angka. Salin lagi dari Log eksekusi.');
+      b.disabled = true; b.textContent = 'Menyambungkan...'; $('.err', dlg).textContent = '';
+      try { await pakai(cfg); if (b.isConnected && dlg.open) { shut(); if (!state.antre.length) catat(); } } catch (e) { if (b.isConnected) fail(e.message); else toast(e.message); } finally { b.disabled = false; b.textContent = 'Sambungkan'; }
+    });
+}
+async function pakai(cfg) { await cekSkrip(cfg); if (ganti({ ...state, cfg })) { toast('Pencatatan aktif.'); kirim(); } }
+/** Tautan dari perangkat lain. Kode langsung dibuang dari bilah alamat. */
+function sambungDariTautan() {
+  if (!location.hash.startsWith('#sambung=')) return false;
+  const cfg = readLink(location.hash);
+  history.replaceState(null, '', '#beranda'); navigate();
+  if (!cfg) { toast('Tautan tidak lengkap. Salin lagi dari perangkat asal.'); return true; }
+  ask('Aktifkan pencatatan di sini?', 'Perangkat ini akan bisa menambah transaksi ke Google Sheet.', 'Aktifkan', P.sheet).then((y) => y && pakai(cfg).catch((e) => toast(e.message)));
+  return true;
+}
+const salinTeks = async (t, m) => { try { await navigator.clipboard.writeText(t); toast(m); } catch { toast('Tidak bisa menyalin otomatis di browser ini.'); } };
 
 /* ---------- rincian dan pengaturan ---------- */
 function rincian(d) {
@@ -220,7 +324,8 @@ function rincian(d) {
 function pengaturan() {
   const t = window.tema();
   open('Pengaturan', P.atur, `<div class="bk"><h3>${badge(P.tema)}Tampilan</h3><div class="tm" role="group" aria-label="Mode tampilan">${Object.entries(TEMA).map(([k, l]) => `<button type="button" class="btn" data-act="tema" data-t="${k}" aria-pressed="${k === t}">${l}</button>`).join('')}</div></div>
-    <div class="bk"><h3>${badge(P.sheet)}Google Sheet</h3><p class="mute small">Semua catatan dibaca dari tab Transaksi. Untuk menambah atau mengubah, lakukan di Sheet lalu muat ulang di sini.</p>${linkSheet('Buka Google Sheet')}</div>
+    <div class="bk"><h3>${badge(P.sheet)}Google Sheet</h3><p class="mute small">Catatan baru dari aplikasi masuk ke tab Transaksi. Untuk mengubah atau menghapus catatan lama, lakukan di Sheet.</p>${linkSheet('Buka Google Sheet')}</div>
+    <div class="bk"><h3>${badge(P.kirim)}Pencatatan</h3><p class="mute small">${state.cfg ? 'Aktif. Tautan untuk HP lain berisi kode rahasia, jadi kirim hanya ke orang yang boleh mencatat.' : 'Belum aktif di perangkat ini.'}</p><div class="${state.cfg ? 'tm two' : 'tm one'}">${state.cfg ? '<button type="button" class="btn" data-act="tautan">Salin tautan</button><button type="button" class="btn" data-act="lepas">Lepas</button>' : '<button type="button" class="btn" data-act="sambung">Aktifkan</button>'}</div></div>
     ${state.data ? `<div class="bk"><h3>${badge(P.berkas)}Salinan data</h3><p class="mute small">Unduh catatan yang sedang tampil sebagai cadangan.</p><button type="button" class="btn" data-act="unduh">Unduh salinan</button></div>` : ''}`);
 }
 
@@ -232,7 +337,12 @@ function pilihBulan(b) {
   if (f) ($(`#bulan [data-n="${f}"]:not(:disabled)`) || $('#bulan button:not(:disabled)')).focus();
 }
 const ACT = {
-  rincian, settings: pengaturan, tutup: dismiss, tema: (d, b) => pilihTema(d.t, b), muat: () => muat(),
+  rincian, settings: pengaturan, tutup: dismiss, ya: () => reply(true), tidak: () => reply(false), sambung, catat: () => catat(), kirim: () => kirim(), antre: (d) => catat(state.antre.find((a) => a.id === d.id)),
+  buang: async (d) => { if (mengirim) return fail('Sedang dikirim. Tunggu sebentar.'); if (!(await ask('Hapus transaksi ini?', 'Transaksi ini dihapus dari perangkat ini dan tidak akan dikirim.', 'Hapus'))) return; if (ganti({ ...state, antre: state.antre.filter((a) => a.id !== d.id) })) { shut(); refresh(); toast('Transaksi dihapus.'); } },
+  lepas: async () => { if (!(await ask('Lepas dari perangkat ini?', 'Kode rahasia dihapus dari perangkat ini. Data di Sheet dan transaksi yang belum terkirim tetap ada.', 'Lepas'))) return; if (ganti({ ...state, cfg: null })) { shut(); toast('Pencatatan dilepas.'); } },
+  salin: async () => { let t; try { const r = await fetch('apps-script/BukuKas.gs'); if (!r.ok) throw 0; t = await r.text(); } catch { return toast('Skrip gagal dimuat. Periksa internet lalu coba lagi.'); } salinTeks(t, 'Skrip disalin.'); },
+  tautan: () => salinTeks(makeLink(location.href.split('#')[0], state.cfg), 'Tautan disalin.'),
+  tema: (d, b) => pilihTema(d.t, b), muat: () => muat(),
   bulan: (d) => pilihBulan(d.b), geser: (d) => pilihBulan(geserBulan(pilih, Number(d.n))),
   abai: (d) => { if (ganti({ ...state, abai: [...state.abai, d.id] })) { refresh(); toast('Ditandai sudah benar.'); } },
   lagi: () => { if (ganti({ ...state, abai: [] })) refresh(); },
@@ -240,10 +350,14 @@ const ACT = {
 };
 addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act]?.(b.dataset, b); });
 addEventListener('pointerover', (e) => { const c = e.pointerType === 'mouse' && e.target.closest('.col'); if (c) pilihBulan(c.dataset.b); });
-addEventListener('input', (e) => { if (e.target.id === 'q') { cari = e.target.value; $('#main').classList.remove('enter'); $('#rows').innerHTML = baris(); } });
+addEventListener('input', (e) => {
+  if (e.target.id === 'jumlah') { const i = e.target, kanan = i.value.slice(i.selectionEnd).replace(/\D/g, '').length, n = i.value.replace(/\D/g, '').slice(0, 13); i.value = n ? num(Number(n)) : ''; let p = i.value.length; for (let k = kanan; k > 0 && p > 0; p--) if (/\d/.test(i.value[p - 1])) k--; i.setSelectionRange(p, p); }
+  if (e.target.id === 'jumlah' || e.target.name === 'jenis') nanti();
+  if (e.target.id === 'q') { cari = e.target.value; $('#main').classList.remove('enter'); $('#rows').innerHTML = baris(); } });
 // Kembali ke aplikasi setelah mengubah Sheet: ambil lagi bila data sudah lebih dari 30 detik.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (state.data?.waktu || 0) > 3e4) muat(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (state.data?.waktu || 0) > 3e4) muat(true); if (!document.hidden) kirim(true); });
+addEventListener('online', () => kirim(true));
 
-navigate();
-tandai(); muat(true);
+if (!sambungDariTautan()) navigate();
+tandai(); muat(true); kirim(true);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

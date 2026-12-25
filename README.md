@@ -2,7 +2,8 @@
 
 Aplikasi web yang menampilkan catatan uang masuk dan keluar dari Google Sheet: saldo, pengeluaran per bulan dan kategori, serta catatan yang perlu diperiksa (mungkin ganda, tanggal tertukar, jumlah kosong).
 
-- **Sumber data:** tab `Transaksi`, dibaca langsung setiap aplikasi dibuka. Aplikasi tidak pernah mengubah Sheet.
+- **Sumber data:** tab `Transaksi`, dibaca langsung setiap aplikasi dibuka.
+- **Mencatat:** transaksi baru ditambahkan lewat `apps-script/BukuKas.gs` yang dipasang di Sheet. Skrip hanya menambah baris; catatan lama tidak diubah. Kode rahasianya disimpan di Script Properties dan di perangkat pemakai, jangan ditulis di repo.
 - **Syarat:** Sheet dibagikan sebagai "Siapa saja yang memiliki link" (Pelihat). Alamatnya ada di `js/sync.js`, jadi siapa pun yang membuka repo atau situs ini bisa melihat isi Sheet.
 - **Pola tanggal:** aplikasi menganggap lokal Sheet adalah Amerika Serikat (bulan/hari/tahun). Kalau lokalnya diganti, sesuaikan `bacaTanggal` di `js/logic.js`.
 

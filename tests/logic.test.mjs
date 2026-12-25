@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaTanggal, bacaJumlah, bacaCSV, dariTabel, normalize, susun, tukar, periksa, perBulan, perKategori, batas, geserBulan } from '../js/logic.js';
+import { bacaTanggal, bacaJumlah, bacaCSV, dariTabel, normalize, susun, tukar, periksa, perBulan, perKategori, batas, geserBulan, rapikanAntre, sudahAda } from '../js/logic.js';
 
 // Data karangan, bukan data asli.
 const csv = `JUDUL,,,,,\r
@@ -50,4 +50,15 @@ test('ringkasan', () => {
   const m = perBulan(rows, '2026'); assert.equal(m[10].keluar, 135150); assert.equal(m[10].masuk, 50000); assert.equal(m[7].keluar, 30000);
   assert.equal(perKategori(rows)[0].kat, 'Belanja');
   assert.equal(batas(9935531), 10000000); assert.equal(batas(0), 1); assert.equal(geserBulan('2026-01', -1), '2025-12');
+});
+test('kategori dari tab Kategori, dan antrean yang rusak dibuang', () => {
+  assert.deepEqual(dariTabel(bacaCSV(csv), bacaCSV('DAFTAR\r\nPetunjuk\r\nKategori\r\nGaji\r\n\r\nMakan & Minum')).kategori, ['Gaji', 'Makan & Minum']);
+  const x = { id: 'a', t: '2026-12-25', ket: 'Kopi', kat: 'Belanja', jenis: 'keluar', jumlah: 5000 };
+  assert.equal(rapikanAntre([x, x, null, { ...x, id: 'b', jumlah: -1 }, { ...x, id: 'c', t: '2026-02-30' }, { ...x, id: 'd', jenis: 'x' }]).length, 1);
+  assert.deepEqual(rapikanAntre('rusak'), []);
+});
+test('peringatan sebelum mencatat ganda', () => {
+  assert.equal(sudahAda(rows, { t: '2026-11-08', ket: 'kirim alat ukur', jenis: 'keluar', jumlah: 30000 }).r, 8);
+  assert.equal(sudahAda(rows, { t: '2026-11-08', ket: 'kirim alat ukur', jenis: 'masuk', jumlah: 30000 }), undefined);
+  assert.equal(sudahAda(rows, { t: '2026-11-09', ket: 'kirim alat ukur', jenis: 'keluar', jumlah: 30000 }), undefined);
 });

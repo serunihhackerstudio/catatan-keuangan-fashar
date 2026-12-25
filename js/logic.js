@@ -45,10 +45,11 @@ export function bacaCSV(t) {
   return out;
 }
 /** Isi tab Transaksi menjadi data aplikasi. null bila baris judulnya tidak ada. */
-export function dariTabel(v) {
+export function dariTabel(v, k = []) {
   const kepala = v.findIndex((b) => b[0].trim().toLowerCase() === 'tanggal'), awal = v.find((b) => b[0].trim().toLowerCase() === 'saldo awal');
   if (kepala < 0) return null;
-  return normalize({ saldoAwal: awal?.[1]?.trim() ? bacaJumlah(awal[1]) : null,
+  const judul = k.findIndex((b) => b[0].trim().toLowerCase() === 'kategori');
+  return normalize({ kategori: judul < 0 ? [] : k.slice(judul + 1).map((b) => b[0]), saldoAwal: awal?.[1]?.trim() ? bacaJumlah(awal[1]) : null,
     baris: v.map(([t, ket, kat, masuk, keluar], i) => ({ r: i + 1, t, ket, kat, masuk, keluar })).slice(kepala + 1).filter((b) => [b.t, b.ket, b.kat, b.masuk, b.keluar].some((x) => x?.trim())) });
 }
 
@@ -62,7 +63,14 @@ export function normalize(x) {
     seen.add(b.r);
     baris.push({ r: b.r, t: teks(b.t, 40), ket: teks(b.ket, 300), kat: teks(b.kat, 80), masuk: teks(b.masuk, 40), keluar: teks(b.keluar, 40) });
   }
-  return { v: 1, saldoAwal: Number.isFinite(x.saldoAwal) ? x.saldoAwal : null, baris, waktu: Number(x.waktu) || 0 };
+  return { v: 1, saldoAwal: Number.isFinite(x.saldoAwal) ? x.saldoAwal : null, baris, kategori: [...new Set((Array.isArray(x.kategori) ? x.kategori : []).map((k) => teks(k, 80)).filter(Boolean))], waktu: Number(x.waktu) || 0 };
+}
+
+/** Transaksi dari aplikasi yang belum sampai ke Sheet. */
+export function rapikanAntre(a) {
+  const seen = new Set();
+  return (Array.isArray(a) ? a : []).filter((x) => x && typeof x.id === 'string' && !seen.has(x.id) && seen.add(x.id) && isDate(x.t) && teks(x.ket, 300) && Number.isSafeInteger(x.jumlah) && x.jumlah > 0 && (x.jenis === 'masuk' || x.jenis === 'keluar'))
+    .map((x) => ({ id: x.id, t: x.t, ket: teks(x.ket, 300), kat: teks(x.kat, 80), jenis: x.jenis, jumlah: x.jumlah, galat: teks(x.galat, 300), ubah: !!x.ubah }));
 }
 
 /** Bentuk siap pakai: tanggal terbaca, jumlah berupa angka, dan saldo berjalan mengikuti urutan baris di Sheet. */
@@ -98,6 +106,9 @@ function mirip(a, b) {
   return k > 0 && [...x].filter((w) => y.has(w)).length / k >= 0.5;
 }
 const samaTanggal = (a, b) => a.tgl && b.tgl && (a.tgl === b.tgl || tukar(a.tgl) === b.tgl);
+
+/** Catatan yang sudah ada dan mirip dengan transaksi baru, supaya tidak tercatat dua kali. */
+export const sudahAda = (a, x) => a.find((b) => b[x.jenis] === x.jumlah && samaTanggal(b, { tgl: x.t }) && mirip(b.ket, x.ket));
 
 /**
  * Cari catatan yang perlu dilihat ulang. Hanya dugaan: data tidak pernah diubah.
