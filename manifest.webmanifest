@@ -1,0 +1,3 @@
+{ "name": "Buku Kas Fashar", "short_name": "Buku Kas", "lang": "id", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#5a2346", "theme_color": "#5a2346",
+  "icons": [ { "src": "img/ikon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }, { "src": "img/ikon-180.png", "sizes": "180x180", "type": "image/png" }, { "src": "img/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" } ] }
